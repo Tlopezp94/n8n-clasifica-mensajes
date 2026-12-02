@@ -65,3 +65,7 @@ Si falta algo, `estado` es `faltan_datos` y `faltan` lista lo que hay que pregun
 
 - Entiende frases típicas en español («el viernes a las 21:00 para 4 personas»), no cualquier redacción.
 - No distingue fechas concretas (solo día de la semana, «hoy» y «mañana»).
+
+## Autora
+
+Hecho por [Tamara López](https://tamaralopezperez.com): webs, posicionamiento y automatizaciones para autónomos y pequeños negocios.
