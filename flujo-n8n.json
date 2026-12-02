@@ -1,0 +1,139 @@
+{
+  "name": "Clasificar mensaje de cliente",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clasificar-mensaje",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Mensaje recibido",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "clasificar-mensaje"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Lógica del nodo \"Code\" de n8n (modo: Run Once for Each Item).\n// Lee el texto de un mensaje de cliente y saca nombre, día, hora y personas.\n// Se mantiene en un archivo aparte para poder probarla fuera de n8n.\nfunction extraerDatos(texto) {\n  const dias = ['lunes', 'martes', 'miércoles', 'miercoles', 'jueves', 'viernes',\n    'sábado', 'sabado', 'domingo', 'hoy', 'mañana'];\n  const bajo = String(texto || '').toLowerCase();\n  const r = {};\n  const nom = String(texto || '').match(/(?:[Ss]oy|[Mm]e llamo)\\s+([A-ZÁÉÍÓÚÑ][\\wáéíóúñ]+)/);\n  if (nom) r.nombre = nom[1];\n  r.dia = dias.find((d) => bajo.includes(d));\n  const hm = bajo.match(/a las\\s+(\\d{1,2})(?:[:.h](\\d{2}))?|(\\d{1,2})[:.](\\d{2})|\\b(\\d{1,2})\\s*h\\b/);\n  if (hm) {\n    const hh = hm[1] || hm[3] || hm[5];\n    const mm = hm[2] || hm[4] || '00';\n    if (Number(hh) < 24 && Number(mm) < 60) r.hora = ('0' + hh).slice(-2) + ':' + mm;\n  }\n  const p = bajo.match(/(\\d+)\\s*(?:personas|comensales|pax)|para\\s+(\\d+)\\b(?!\\s*[:h.])/);\n  if (p) r.personas = p[1] || p[2];\n  const faltan = ['nombre', 'dia', 'hora', 'personas'].filter((k) => !r[k]);\n  return { ...r, faltan, completo: faltan.length === 0 };\n}\n\nconst mensaje = $input.item.json.body?.mensaje ?? '';\nreturn { json: extraerDatos(mensaje) };\n"
+      },
+      "name": "Extraer datos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "datos-completos",
+              "leftValue": "={{ $json.completo }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Datos completos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ estado: 'listo', datos: $json }) }}",
+        "options": {}
+      },
+      "name": "Responder: todo listo",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ estado: 'faltan_datos', faltan: $json.faltan, datos: $json }) }}",
+        "options": {}
+      },
+      "name": "Responder: faltan datos",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Mensaje recibido": {
+      "main": [
+        [
+          {
+            "node": "Extraer datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer datos": {
+      "main": [
+        [
+          {
+            "node": "¿Datos completos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Datos completos?": {
+      "main": [
+        [
+          {
+            "node": "Responder: todo listo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder: faltan datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
